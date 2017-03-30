@@ -1,4 +1,4 @@
-.. image:: /rackerlabs/kthresher/wiki/img/kthresher.png
+|logo0|
 
 kthresher
 =========
@@ -301,7 +301,7 @@ Dry run including headers
 Testing
 -------
 
-The below code can be used to install all the kernels and headers available of the form "linux-(image|headers)-[0-9].*-generic" at the end it should end up with two or three kernels in the NeverAutoRemove list, including the latest, the prior to latest and the running kernel.
+The below code can be used to install up to a fixed amount of kernels and headers if available of the form "linux-(image|headers)-[0-9].*-(generic|amd64)" at the end it should end up with two or three kernels in the NeverAutoRemove list, including the latest, the prior to latest and the running kernel.
 
 .. code-block:: python
 
@@ -310,8 +310,9 @@ The below code can be used to install all the kernels and headers available of t
     And set them for autoremoval, so kthresher can be used for testing.
     '''
     
-    import apt
     import re
+    import apt
+    import sys
     from platform import uname
     
     def autorm_install(pkgs):
@@ -326,28 +327,45 @@ The below code can be used to install all the kernels and headers available of t
                 k.mark_install(from_user=False)
         try:
             ac.commit(install_progress=None)
+        except apt.cache.LockFailedException as lfe:
+            print('{}, are you root?'.format(lfe))
+            sys.exit(1)
         except SystemError:
             print('Something failed')
             sys.exit(1)
     
-    def get_kernels():
-        '''Get a list of all the kernels/headers available of the form:
-        linux-image-* and linux-headers-*
-        and install them.
+    def get_pkg(regex):
+        '''Get a list of packages available that match the regex.
         '''
-        kernels = []
+        pkgs = []
         ac = apt.Cache()
         ac.update()
         for pkg in ac:
-            if re.match("^linux-(image|headers)-\d\..*-generic$", pkg.name):
-                if not pkg.name == 'linux-image-{0}'.format(uname()[2]):
-                    kernels.append(pkg.name)
-        return kernels
+            if re.match(regex, pkg.name):
+                # ignore running kernel
+                if pkg.name == 'linux-image-{0}'.format(uname()[2]):
+                    continue
+                pkgs.append(pkg.name)
+        return pkgs
     
     def main():
-        kernels = get_kernels()
-        autorm_install(kernels)
-    
+        limit = 5
+        if len(sys.argv) > 1:
+            try:
+                limit = int(sys.argv[1])
+            except:
+                print("Use an integer as the limit of pkgs to install.")
+                sys.exit(1)
+        print("Installing {} kernels/headers if available...".format(limit))
+        kernel_regex = "^linux-image-\d\..*-(generic|amd64)$"
+        header_regex = "^linux-headers-\d\..*-(generic|amd64)$"
+        kernels = get_pkg(kernel_regex)
+        headers = get_pkg(header_regex)
+        pkgs = kernels[0:limit] + headers[0:limit]
+        print("Installing {} packages total\n\tkernels: {}\n\theaders: {}"
+              .format(len(pkgs), kernels[0:limit], headers[0:limit]))
+        autorm_install(pkgs)
+
     if __name__ == "__main__":
         main()
 
@@ -364,17 +382,15 @@ Bugs
 Submit Bug reports, feature requests via `issues <https://github.com/rackerlabs/kthresher/issues>`__.
 
 Logos
-----
+-----
 
 The art was created by `Carlos Garcia <http://carlosgarcia.site>`__ <hellyeahdesign AT gmail DOT com> and released under CC BY-SA 4.0
 
-+--------------------------------------------------------------+-----------------------------------------------------------------+
-|                                                              |                                                                 |
-| .. image:: /rackerlabs/kthresher/wiki/img/kthresher.png      |  .. image:: /rackerlabs/kthresher/wiki/img/kthresher_horiz.png  |
-+--------------------------------------------------------------+-----------------------------------------------------------------+
-|                                                              |                                                                 |
-| .. image:: /rackerlabs/kthresher/wiki/img/kthresher_circ.png | .. image:: /rackerlabs/kthresher/wiki/img/kthresher_half.png    |
-+--------------------------------------------------------------+-----------------------------------------------------------------+
++---------+---------+
+| |logo0| | |logo1| |
++---------+---------+
+| |logo2| | |logo3| |
++---------+---------+
 
 .. image:: https://i.creativecommons.org/l/by-sa/4.0/88x31.png
    :target: http://creativecommons.org/licenses/by-sa/4.0/
@@ -398,3 +414,10 @@ The art was created by `Carlos Garcia <http://carlosgarcia.site>`__ <hellyeahdes
         :target: https://github.com/rackerlabs/kthresher/blob/master/LICENSE
         :alt: License
 
+.. |logo0| image:: https://github.com/rackerlabs/kthresher/wiki/img/kthresher.png      
+
+.. |logo1| image:: https://github.com/rackerlabs/kthresher/wiki/img/kthresher_horiz.png
+
+.. |logo2| image:: https://github.com/rackerlabs/kthresher/wiki/img/kthresher_circ.png
+
+.. |logo3| image:: https://github.com/rackerlabs/kthresher/wiki/img/kthresher_half.png
